@@ -50,11 +50,19 @@
 ;     _D2X_RT_GetDpi($hRT)                                                : [dpiX, dpiY]
 ;     _D2X_RT_SetDpi($hRT, $fDpiX, $fDpiY)                                : sets the dpi
 ;     _D2X_RT_GetMaximumBitmapSize($hRT)                                  : max bitmap edge
+;   Bitmap
+;     _D2X_RT_CreateBitmapFromMemory($hRT, $iW, $iH, $tPixels[, $iPitch])   : bitmap from premultiplied BGRA bytes
+;     _D2X_RT_DrawBitmap($hRT, $hBitmap[, $fOpacity[, $iInterpolation]])    : draws a bitmap at the origin
 ;   Brush
 ;     _D2X_Brush_GetColor($hBrush)                                        : 0xAARRGGBB of a solid brush
 ;     _D2X_Brush_GetOpacity($hBrush)                                      : 0..1
 ;     _D2X_Brush_SetColor($hBrush, $iColor)                                : recolours a solid brush
 ;     _D2X_Brush_SetOpacity($hBrush, $fOpacity)                            : 0..1
+;     _D2X_RT_CreateGradientStopCollection($hRT, $aStops)                  : gradient stops handle
+;     _D2X_RT_CreateLinearGradientBrush($hRT, $hStops, $x1, $y1, $x2, $y2) : linear gradient brush
+;     _D2X_RT_CreateLayer($hRT)                                           : layer handle
+;     _D2X_RT_PushLayer($hRT, $hLayer[, $fOpacity])                        : start drawing in a layer
+;     _D2X_RT_PopLayer($hRT)                                              : composite the layer
 ;   HWND render target
 ;     _D2X_HwndRT_CheckWindowState($hRT)                                  : 0 visible, 1 occluded
 ;     _D2X_HwndRT_GetHwnd($hRT)                                           : the window
@@ -566,15 +574,6 @@ Func _D2X_RT_DrawEllipse($hRT, $fX, $fY, $fRadiusX, $fRadiusY, $hBrush, $fWidth 
 EndFunc   ;==>_D2X_RT_DrawEllipse
 
 ; #FUNCTION# ====================================================================================================================
-; Name ..........: _D2X_RT_DrawLine
-; Description ...: Draws one line (render target slot 15; the two points are passed BY VALUE).
-; Syntax ........: _D2X_RT_DrawLine($hRT, $fX1, $fY1, $fX2, $fY2, $hBrush[, $fWidth = 1])
-; Parameters ....: $hRT - A render target. $fX1..$fY2 - endpoints. $hBrush - The brush.
-;                  $fWidth - Stroke width.
-; Return values .: Success: 1. Failure: 0 with @error = 2.
-; Author ........: Numeric1
-; ===============================================================================================================================
-; #FUNCTION# ====================================================================================================================
 ; Name ..........: _D2X_RT_DrawText
 ; Description ...: Draws text with a DirectWrite format (render target slot 27).
 ; Syntax ........: _D2X_RT_DrawText($hRT, $sText, $pTextFormat, $tRect, $hBrush[, $iOptions = 0])
@@ -598,6 +597,15 @@ Func _D2X_RT_DrawText($hRT, $sText, $pTextFormat, $tRect, $hBrush, $iOptions = 0
 	Return 1
 EndFunc   ;==>_D2X_RT_DrawText
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_DrawLine
+; Description ...: Draws one line (render target slot 15; the two points are passed BY VALUE).
+; Syntax ........: _D2X_RT_DrawLine($hRT, $fX1, $fY1, $fX2, $fY2, $hBrush[, $fWidth = 1])
+; Parameters ....: $hRT - A render target. $fX1..$fY2 - endpoints. $hBrush - The brush.
+;                  $fWidth - Stroke width.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_DrawLine($hRT, $fX1, $fY1, $fX2, $fY2, $hBrush, $fWidth = 1)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -826,6 +834,15 @@ Func _D2X_Sink_Close($hSink)
 	Return 1
 EndFunc   ;==>_D2X_Sink_Close
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_DrawRectangle
+; Description ...: Strokes a rectangle (render target slot 16).
+; Syntax ........: _D2X_RT_DrawRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $hBrush[, $fWidth = 1])
+; Parameters ....: $hRT - A render target. $fLeft..$fBottom - the rectangle in DIPs.
+;                  $hBrush - The brush. $fWidth - Stroke width.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_DrawRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $hBrush, $fWidth = 1)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -839,6 +856,15 @@ Func _D2X_RT_DrawRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $hBrush, $fWi
 	Return 1
 EndFunc   ;==>_D2X_RT_DrawRectangle
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_FillRoundedRectangle
+; Description ...: Fills a rounded rectangle (render target slot 19).
+; Syntax ........: _D2X_RT_FillRoundedRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $fRadiusX, $fRadiusY, $hBrush)
+; Parameters ....: $hRT - A render target. $fLeft..$fBottom - the rectangle in DIPs.
+;                  $fRadiusX, $fRadiusY - corner radii. $hBrush - The brush.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_FillRoundedRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $fRadiusX, $fRadiusY, $hBrush)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -854,6 +880,16 @@ Func _D2X_RT_FillRoundedRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $fRadi
 	Return 1
 EndFunc   ;==>_D2X_RT_FillRoundedRectangle
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_DrawRoundedRectangle
+; Description ...: Strokes a rounded rectangle (render target slot 18).
+; Syntax ........: _D2X_RT_DrawRoundedRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $fRadiusX, $fRadiusY, $hBrush[, $fWidth = 1])
+; Parameters ....: $hRT - A render target. $fLeft..$fBottom - the rectangle in DIPs.
+;                  $fRadiusX, $fRadiusY - corner radii. $hBrush - The brush.
+;                  $fWidth - Stroke width.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_DrawRoundedRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $fRadiusX, $fRadiusY, $hBrush, $fWidth = 1)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -869,6 +905,14 @@ Func _D2X_RT_DrawRoundedRectangle($hRT, $fLeft, $fTop, $fRight, $fBottom, $fRadi
 	Return 1
 EndFunc   ;==>_D2X_RT_DrawRoundedRectangle
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_SetAntialiasMode
+; Description ...: Sets the antialias mode of the target (render target slot 32).
+; Syntax ........: _D2X_RT_SetAntialiasMode($hRT[, $iMode = 0])
+; Parameters ....: $hRT - A render target. $iMode - 0 per primitive (default), 1 aliased.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_SetAntialiasMode($hRT, $iMode = 0)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -876,12 +920,29 @@ Func _D2X_RT_SetAntialiasMode($hRT, $iMode = 0)
 	Return 1
 EndFunc   ;==>_D2X_RT_SetAntialiasMode
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_GetAntialiasMode
+; Description ...: Reads the antialias mode of the target (render target slot 33).
+; Syntax ........: _D2X_RT_GetAntialiasMode($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: 0 per primitive, 1 aliased; -1 with @error = 2 (bad handle).
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_GetAntialiasMode($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, -1)
 	Return DllCallAddress('uint:stdcall', __D2X_Slot($aD2X_Ptr[$i], 33), 'ptr', $aD2X_Ptr[$i])[0]
 EndFunc   ;==>_D2X_RT_GetAntialiasMode
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_Flush
+; Description ...: Flushes the pending drawing commands (render target slot 42).
+; Syntax ........: _D2X_RT_Flush($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: Success: the HRESULT (0). Failure: the HRESULT (negative), or -1 with
+;                  @error = 2 (bad handle).
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_Flush($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, -1)
@@ -891,6 +952,14 @@ Func _D2X_RT_Flush($hRT)
 	Return __D2X_Hr($aCall)
 EndFunc   ;==>_D2X_RT_Flush
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_GetPixelSize
+; Description ...: Size of the target in whole pixels (render target slot 54).
+; Syntax ........: _D2X_RT_GetPixelSize($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: Success: array [width, height] in pixels. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_GetPixelSize($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -900,6 +969,14 @@ Func _D2X_RT_GetPixelSize($hRT)
 	Return $a
 EndFunc   ;==>_D2X_RT_GetPixelSize
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_GetDpi
+; Description ...: Reads the resolution of the target (render target slot 52).
+; Syntax ........: _D2X_RT_GetDpi($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: Success: array [dpiX, dpiY]. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_GetDpi($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -910,6 +987,14 @@ Func _D2X_RT_GetDpi($hRT)
 	Return $a
 EndFunc   ;==>_D2X_RT_GetDpi
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_SetDpi
+; Description ...: Changes the resolution of the target (render target slot 51).
+; Syntax ........: _D2X_RT_SetDpi($hRT, $fDpiX, $fDpiY)
+; Parameters ....: $hRT - A render target. $fDpiX, $fDpiY - new dots per inch.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_SetDpi($hRT, $fDpiX, $fDpiY)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -917,6 +1002,14 @@ Func _D2X_RT_SetDpi($hRT, $fDpiX, $fDpiY)
 	Return 1
 EndFunc   ;==>_D2X_RT_SetDpi
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_GetMaximumBitmapSize
+; Description ...: Largest bitmap edge the target accepts (render target slot 55).
+; Syntax ........: _D2X_RT_GetMaximumBitmapSize($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: Success: the maximum edge in pixels. Failure: -1 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_GetMaximumBitmapSize($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, -1)
@@ -924,6 +1017,14 @@ Func _D2X_RT_GetMaximumBitmapSize($hRT)
 EndFunc   ;==>_D2X_RT_GetMaximumBitmapSize
 
 ; --- brush state -------------------------------------------------------------------------------
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Brush_SetOpacity
+; Description ...: Changes the opacity of a brush (ID2D1Brush slot 4).
+; Syntax ........: _D2X_Brush_SetOpacity($hBrush, $fOpacity)
+; Parameters ....: $hBrush - A brush handle. $fOpacity - 0..1.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_Brush_SetOpacity($hBrush, $fOpacity)
 	Local $i = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -931,12 +1032,28 @@ Func _D2X_Brush_SetOpacity($hBrush, $fOpacity)
 	Return 1
 EndFunc   ;==>_D2X_Brush_SetOpacity
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Brush_GetOpacity
+; Description ...: Reads the opacity of a brush (ID2D1Brush slot 6).
+; Syntax ........: _D2X_Brush_GetOpacity($hBrush)
+; Parameters ....: $hBrush - A brush handle.
+; Return values .: Success: the opacity 0..1. Failure: -1 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_Brush_GetOpacity($hBrush)
 	Local $i = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Then Return SetError(2, 0, -1)
 	Return DllCallAddress('float:stdcall', __D2X_Slot($aD2X_Ptr[$i], 6), 'ptr', $aD2X_Ptr[$i])[0]
 EndFunc   ;==>_D2X_Brush_GetOpacity
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Brush_SetColor
+; Description ...: Recolours a solid colour brush (ID2D1SolidColorBrush slot 8).
+; Syntax ........: _D2X_Brush_SetColor($hBrush, $iColor)
+; Parameters ....: $hBrush - A solid colour brush handle. $iColor - 0xAARRGGBB.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_Brush_SetColor($hBrush, $iColor)
 	Local $i = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -945,7 +1062,18 @@ Func _D2X_Brush_SetColor($hBrush, $iColor)
 	Return 1
 EndFunc   ;==>_D2X_Brush_SetColor
 
-; solid brush colour back as 0xAARRGGBB
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_CreateBitmapFromMemory
+; Description ...: Creates a bitmap from pixels already in memory (render target slot 4).
+; Syntax ........: _D2X_RT_CreateBitmapFromMemory($hRT, $iWidth, $iHeight, $tPixels[, $iPitch = 0])
+; Parameters ....: $hRT - A render target. $iWidth, $iHeight - size in pixels.
+;                  $tPixels - DllStruct holding the bytes: B8G8R8A8, premultiplied alpha.
+;                  $iPitch  - Bytes per row (0 = $iWidth * 4).
+; Return values .: Success: the bitmap handle. Failure: 0 with @error = 2 (@extended = HRESULT).
+; Author ........: Numeric1
+; Remarks .......: Keep $tPixels alive until the call returns: Direct2D copies the pixels.
+; Related .......: _D2X_RT_DrawBitmap
+; ===============================================================================================================================
 Func _D2X_RT_CreateBitmapFromMemory($hRT, $iWidth, $iHeight, $tPixels, $iPitch = 0)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -967,6 +1095,17 @@ Func _D2X_RT_CreateBitmapFromMemory($hRT, $iWidth, $iHeight, $tPixels, $iPitch =
 	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_BITMAP)
 EndFunc   ;==>_D2X_RT_CreateBitmapFromMemory
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_DrawBitmap
+; Description ...: Draws a bitmap at the origin of the target (render target slot 26).
+; Syntax ........: _D2X_RT_DrawBitmap($hRT, $hBitmap[, $fOpacity = 1[, $iInterpolation = 1]])
+; Parameters ....: $hRT - A render target. $hBitmap - From _D2X_RT_CreateBitmapFromMemory.
+;                  $fOpacity - 0..1. $iInterpolation - 0 nearest neighbour, 1 linear (default),
+;                  2 cubic, 3 multi-sample linear.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; Remarks .......: Use _D2X_RT_SetTransform (scale + translation) to place or resize it.
+; ===============================================================================================================================
 Func _D2X_RT_DrawBitmap($hRT, $hBitmap, $fOpacity = 1, $iInterpolation = 1)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hBitmap, $D2X_KIND_BITMAP)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -975,7 +1114,17 @@ Func _D2X_RT_DrawBitmap($hRT, $hBitmap, $fOpacity = 1, $iInterpolation = 1)
 	Return 1
 EndFunc   ;==>_D2X_RT_DrawBitmap
 
-; $aStops : [n][2] - [k][0] = position 0..1, [k][1] = 0xAARRGGBB
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_CreateGradientStopCollection
+; Description ...: Builds a gradient stop collection (render target slot 9).
+; Syntax ........: _D2X_RT_CreateGradientStopCollection($hRT, $aStops)
+; Parameters ....: $hRT    - A render target.
+;                  $aStops - 2D array [n][2]: [k][0] = position 0..1, [k][1] = colour 0xAARRGGBB.
+; Return values .: Success: the collection handle. Failure: 0 with @error = 2 (@extended = HRESULT).
+; Author ........: Numeric1
+; Remarks .......: At least one stop; positions should be sorted from 0 to 1.
+; Related .......: _D2X_RT_CreateLinearGradientBrush
+; ===============================================================================================================================
 Func _D2X_RT_CreateGradientStopCollection($hRT, $aStops)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -1002,6 +1151,18 @@ Func _D2X_RT_CreateGradientStopCollection($hRT, $aStops)
 	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_STOPS)
 EndFunc   ;==>_D2X_RT_CreateGradientStopCollection
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_CreateLinearGradientBrush
+; Description ...: Linear gradient brush between two points (render target slot 10).
+; Syntax ........: _D2X_RT_CreateLinearGradientBrush($hRT, $hStops, $fX1, $fY1, $fX2, $fY2)
+; Parameters ....: $hRT - A render target. $hStops - From _D2X_RT_CreateGradientStopCollection.
+;                  $fX1, $fY1 - gradient start in DIPs. $fX2, $fY2 - gradient end in DIPs.
+; Return values .: Success: the brush handle (opacity 1, identity transform).
+;                  Failure: 0 with @error = 2 (@extended = HRESULT).
+; Author ........: Numeric1
+; Remarks .......: The stop positions (0..1) map along the start->end segment.
+; Related .......: _D2X_Brush_SetOpacity
+; ===============================================================================================================================
 Func _D2X_RT_CreateLinearGradientBrush($hRT, $hStops, $fX1, $fY1, $fX2, $fY2)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hStops, $D2X_KIND_STOPS)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -1011,15 +1172,27 @@ Func _D2X_RT_CreateLinearGradientBrush($hRT, $hStops, $fX1, $fY1, $fX2, $fY2)
 	DllStructSetData($tLin, 'X2', $fX2)
 	DllStructSetData($tLin, 'Y2', $fY2)
 	Local $tOut = DllStructCreate('ptr')
-	; brush properties NULL = opacity 1 and identity transform (documented default)
+	; ABI order (d2d1.h, confirmed by the probe and by the GamesData wrapper):
+	;   (linearGradientBrushProperties, brushProperties, gradientStopCollection, out)
+	; brushProperties NULL = opacity 1 and identity transform (documented default).
+	; Swapping the two pointers makes d2d1 dereference the stop collection as a
+	; D2D1_BRUSH_PROPERTIES and read a NULL stop collection: access violation.
 	Local $aCall = DllCallAddress('long:stdcall', __D2X_Slot($aD2X_Ptr[$i], 10), 'ptr', $aD2X_Ptr[$i], _
-			'ptr', DllStructGetPtr($tLin), 'ptr', $aD2X_Ptr[$j], 'ptr', 0, 'ptr', DllStructGetPtr($tOut))
+			'ptr', DllStructGetPtr($tLin), 'ptr', 0, 'ptr', $aD2X_Ptr[$j], 'ptr', DllStructGetPtr($tOut))
 	Local $hr = __D2X_Hr($aCall)
 	$iD2X_LastHr = $hr
 	If $hr <> 0 Or DllStructGetData($tOut, 1) = 0 Then Return SetError(2, $hr, 0)
 	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_BRUSH)
 EndFunc   ;==>_D2X_RT_CreateLinearGradientBrush
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_CreateLayer
+; Description ...: Creates a layer for _D2X_RT_PushLayer / _D2X_RT_PopLayer (render target slot 13).
+; Syntax ........: _D2X_RT_CreateLayer($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: Success: the layer handle. Failure: 0 with @error = 2 (@extended = HRESULT).
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_CreateLayer($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -1032,6 +1205,17 @@ Func _D2X_RT_CreateLayer($hRT)
 	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_LAYER)
 EndFunc   ;==>_D2X_RT_CreateLayer
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_PushLayer
+; Description ...: Starts drawing into a layer with the given opacity (render target slot 40).
+; Syntax ........: _D2X_RT_PushLayer($hRT, $hLayer[, $fOpacity = 1])
+; Parameters ....: $hRT - A render target. $hLayer - From _D2X_RT_CreateLayer.
+;                  $fOpacity - 0..1, applied to everything drawn until _D2X_RT_PopLayer.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; Remarks .......: The layer covers the whole target; the opacity applies to everything
+;                  drawn between _D2X_RT_PushLayer and _D2X_RT_PopLayer.
+; ===============================================================================================================================
 Func _D2X_RT_PushLayer($hRT, $hLayer, $fOpacity = 1)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hLayer, $D2X_KIND_LAYER)
 	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
@@ -1047,6 +1231,14 @@ Func _D2X_RT_PushLayer($hRT, $hLayer, $fOpacity = 1)
 	Return 1
 EndFunc   ;==>_D2X_RT_PushLayer
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_PopLayer
+; Description ...: Ends the current layer and composites it (render target slot 41).
+; Syntax ........: _D2X_RT_PopLayer($hRT)
+; Parameters ....: $hRT - A render target.
+; Return values .: Success: 1. Failure: 0 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_RT_PopLayer($hRT)
 	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
 	If $i = 0 Then Return SetError(2, 0, 0)
@@ -1054,6 +1246,15 @@ Func _D2X_RT_PopLayer($hRT)
 	Return 1
 EndFunc   ;==>_D2X_RT_PopLayer
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Brush_GetColor
+; Description ...: Colour of a solid colour brush (ID2D1SolidColorBrush slot 9).
+; Syntax ........: _D2X_Brush_GetColor($hBrush)
+; Parameters ....: $hBrush - A solid colour brush handle.
+; Return values .: Success: 0xAARRGGBB as a signed 32-bit integer (same as a hex literal).
+;                  Failure: -1 with @error = 2.
+; Author ........: Numeric1
+; ===============================================================================================================================
 Func _D2X_Brush_GetColor($hBrush)
 	Local $i = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
 	If $i = 0 Then Return SetError(2, 0, -1)
@@ -1067,6 +1268,15 @@ Func _D2X_Brush_GetColor($hBrush)
 EndFunc   ;==>_D2X_Brush_GetColor
 
 ; --- matrix helpers (pure) ----------------------------------------------------------------------
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Matrix_Identity
+; Description ...: Identity D2D1_MATRIX_3X2_F (no transformation).
+; Syntax ........: _D2X_Matrix_Identity()
+; Parameters ....: None.
+; Return values .: A DllStruct (M11, M12, M21, M22, M31, M32) set to the identity.
+; Author ........: Numeric1
+; Related .......: _D2X_RT_SetTransform
+; ===============================================================================================================================
 Func _D2X_Matrix_Identity()
 	Local $t = DllStructCreate($tagD2X_MATRIX)
 	DllStructSetData($t, 'M11', 1)
@@ -1074,6 +1284,15 @@ Func _D2X_Matrix_Identity()
 	Return $t
 EndFunc   ;==>_D2X_Matrix_Identity
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Matrix_Rotation
+; Description ...: Rotation matrix around the origin (positive = clockwise on screen, y down).
+; Syntax ........: _D2X_Matrix_Rotation($fDegrees)
+; Parameters ....: $fDegrees - Angle in degrees.
+; Return values .: A DllStruct D2D1_MATRIX_3X2_F.
+; Author ........: Numeric1
+; Related .......: _D2X_RT_SetTransform, _D2X_Matrix_Multiply
+; ===============================================================================================================================
 Func _D2X_Matrix_Rotation($fDegrees)
 	Local $fRad = $fDegrees * 3.14159265358979 / 180
 	Local $t = DllStructCreate($tagD2X_MATRIX)
@@ -1084,6 +1303,15 @@ Func _D2X_Matrix_Rotation($fDegrees)
 	Return $t
 EndFunc   ;==>_D2X_Matrix_Rotation
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Matrix_Scale
+; Description ...: Scale matrix around the origin.
+; Syntax ........: _D2X_Matrix_Scale($fX[, $fY = 1])
+; Parameters ....: $fX - Horizontal factor. $fY - Vertical factor (default 1).
+; Return values .: A DllStruct D2D1_MATRIX_3X2_F.
+; Author ........: Numeric1
+; Related .......: _D2X_RT_SetTransform, _D2X_Matrix_Multiply
+; ===============================================================================================================================
 Func _D2X_Matrix_Scale($fX, $fY = 1)
 	Local $t = DllStructCreate($tagD2X_MATRIX)
 	DllStructSetData($t, 'M11', $fX)
@@ -1091,6 +1319,15 @@ Func _D2X_Matrix_Scale($fX, $fY = 1)
 	Return $t
 EndFunc   ;==>_D2X_Matrix_Scale
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Matrix_Translation
+; Description ...: Translation matrix.
+; Syntax ........: _D2X_Matrix_Translation($fX, $fY)
+; Parameters ....: $fX, $fY - Offset in DIPs.
+; Return values .: A DllStruct D2D1_MATRIX_3X2_F.
+; Author ........: Numeric1
+; Related .......: _D2X_RT_SetTransform, _D2X_Matrix_Multiply
+; ===============================================================================================================================
 Func _D2X_Matrix_Translation($fX, $fY)
 	Local $t = DllStructCreate($tagD2X_MATRIX)
 	DllStructSetData($t, 'M11', 1)
@@ -1100,6 +1337,17 @@ Func _D2X_Matrix_Translation($fX, $fY)
 	Return $t
 EndFunc   ;==>_D2X_Matrix_Translation
 
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_Matrix_Multiply
+; Description ...: Product of two matrices: $tA is applied first, then $tB.
+; Syntax ........: _D2X_Matrix_Multiply($tA, $tB)
+; Parameters ....: $tA - First matrix (D2D1_MATRIX_3X2_F). $tB - Second matrix.
+; Return values .: A DllStruct D2D1_MATRIX_3X2_F: a point p becomes (p * $tA) * $tB,
+;                  e.g. Multiply(Scale(sx, sy), Translation(tx, ty)) gives
+;                  x' = x * sx + tx, y' = y * sy + ty.
+; Author ........: Numeric1
+; Remarks .......: Pure function, no Direct2D object involved.
+; ===============================================================================================================================
 Func _D2X_Matrix_Multiply($tA, $tB)
 	Local $a11 = DllStructGetData($tA, 'M11'), $a12 = DllStructGetData($tA, 'M12')
 	Local $a21 = DllStructGetData($tA, 'M21'), $a22 = DllStructGetData($tA, 'M22')

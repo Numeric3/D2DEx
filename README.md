@@ -31,7 +31,7 @@ rejects a released handle forever.
 | Render target | `BeginDraw` / `EndDraw`, `Clear`, `Flush`, `GetSize`, `GetPixelSize`, `GetDpi` / `SetDpi`, `GetMaximumBitmapSize`, `SetTransform` / `ResetTransform`, `PushClip` / `PopClip`, `SetAntialiasMode` / `GetAntialiasMode` |
 | Drawing | `FillRectangle`, `DrawRectangle`, `FillRoundedRectangle`, `DrawRoundedRectangle`, `FillEllipse`, `DrawEllipse`, `DrawLine`, `FillGeometry`, `DrawGeometry`, `DrawText` (needs a DirectWrite format) |
 | Bitmap | `CreateBitmapFromMemory`, `DrawBitmap` |
-| Brush | `CreateSolidColorBrush`, `SetColor` / `GetColor`, `SetOpacity` / `GetOpacity`, `CreateGradientStopCollection`, `CreateLinearGradientBrush` (known issue: creation still crashes), `CreateLayer`, `PushLayer` / `PopLayer` |
+| Brush | `CreateSolidColorBrush`, `SetColor` / `GetColor`, `SetOpacity` / `GetOpacity`, `CreateGradientStopCollection`, `CreateLinearGradientBrush`, `CreateLayer`, `PushLayer` / `PopLayer` |
 | HWND target | `Resize`, `GetHwnd`, `CheckWindowState`, `BindDC` (DC target) |
 | Geometry | `PathGeometry_Open`, `Sink_BeginFigure`, `Sink_AddLine`, `Sink_EndFigure`, `Sink_Close` |
 | Matrix | `Identity`, `Rotation`, `Scale`, `Translation`, `Multiply` |
@@ -64,11 +64,13 @@ Windows 7 or later, AutoIt 3.3.18+. Nothing else.
     cd tests
     AutoIt3.exe T80_D2DEx.au3
 
-`T80_D2DEx.au3` checks 58 properties on x86 and x64: matrix helpers, factory, HWND target,
-solid brush, path geometry and sink, a complete frame with 8 primitives, `EndDraw = 0`,
-`EndDraw` without `BeginDraw` returning `0x88990001`, invalid handles, resize, handle
-generations - and the DC target rendering verified **on the pixels** (a red rectangle, a
-clipped green area and the background colour read back from a DIB).
+`T80_D2DEx.au3` checks 61 properties on x86 and x64: matrix helpers, factory, HWND target,
+solid brush, `CheckWindowState`, path geometry and sink, a complete frame with 8
+primitives, `EndDraw = 0`, `EndDraw` without `BeginDraw` returning `0x88990001`, invalid
+handles, resize, handle generations - and the DC target rendering verified **on the
+pixels** (a red rectangle, a clipped green area, the background colour read back from a
+DIB, a bitmap drawn from memory, a linear gradient going from red to blue and a 50 %
+layer).
 
 Text integration is checked together with DWriteEx (`T78_GfxText.au3` in the Theoremes
 suite): DirectWrite lays out "Hello WIC/D2D/DW", Direct2D draws it, more than 50 pixels

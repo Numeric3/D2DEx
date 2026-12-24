@@ -4,7 +4,7 @@
 #EndRegion
 
 #include "_Lib.au3"
-#include "..\D2DEx.au3"
+#include "../D2DEx.au3"
 #include <GUIConstantsEx.au3>
 
 T_Init("T80_D2DEx")
@@ -28,6 +28,8 @@ T_Check($hRT > 0 And _D2X_Alive($hRT), "render target HWND cree")
 Local $aSize = _D2X_RT_GetSize($hRT)
 T_Check(IsArray($aSize) And $aSize[0] = 320 And $aSize[1] = 240, "taille " & (IsArray($aSize) ? $aSize[0] & "x" & $aSize[1] : "aucune"))
 T_Check(_D2X_HwndRT_GetHwnd($hRT) = $hGui, "GetHwnd rend la fenetre")
+Local $iWinState = _D2X_HwndRT_CheckWindowState($hRT)
+T_Check($iWinState = 0 Or $iWinState = 1, "CheckWindowState = " & $iWinState & " (0 visible, 1 occluded)")
 
 ; --- 3. brosse et geometrie ---------------------------------------------------------------------
 Local $hBrush = _D2X_RT_CreateSolidColorBrush($hRT, 0xFFFF0000)
@@ -139,12 +141,8 @@ T_Check(BitAND($iP3, 0xFFFFFF) = 0x204060, "pixel hors dessin = fond (0x" & Hex(
 	T_Check($hBm > 0, "bitmap D2D cree depuis la memoire")
 	_D2X_RT_BeginDraw($hDCRT)
 	_D2X_RT_Clear($hDCRT, 0xFF000000)
-	T_Log("avant DrawBitmap")
 	_D2X_RT_DrawBitmap($hDCRT, $hBm)
-	T_Log("apres DrawBitmap")
-	T_Log("avant EndDraw")
 	Local $iHrB = _D2X_RT_EndDraw($hDCRT)
-	T_Log("apres EndDraw hr=" & $iHrB)
 	Local $iBmPix = DllStructGetData($tPix, 1, 1)
 	T_Check($iHrB = 0 And BitAND($iBmPix, 0xFFFFFF) = 0xFF0000, "DrawBitmap peint le coin en rouge (0x" & Hex($iBmPix, 8) & ")")
 
@@ -152,6 +150,18 @@ T_Check(BitAND($iP3, 0xFFFFFF) = 0x204060, "pixel hors dessin = fond (0x" & Hex(
 	Local $aStops[2][2] = [[0, 0xFFFF0000], [1, 0xFF0000FF]]
 	Local $hStops = _D2X_RT_CreateGradientStopCollection($hDCRT, $aStops)
 	T_Check($hStops > 0, "collection de stops")
+	; brosse en degrade lineaire : rouge a gauche (x=0) -> bleu a droite (x=100)
+	Local $hGrad = _D2X_RT_CreateLinearGradientBrush($hDCRT, $hStops, 0, 0, 100, 0)
+	T_Check($hGrad > 0, "brosse en degrade lineaire creee")
+	_D2X_RT_BeginDraw($hDCRT)
+	_D2X_RT_Clear($hDCRT, 0xFF000000)
+	_D2X_RT_FillRectangle($hDCRT, 0, 0, 100, 50, $hGrad)
+	Local $iHrG = _D2X_RT_EndDraw($hDCRT)
+	Local $iG1 = DllStructGetData($tPix, 1, 10 * $iW2 + 10 + 1)
+	Local $iG2 = DllStructGetData($tPix, 1, 10 * $iW2 + 90 + 1)
+	Local $iG1R = BitAND(BitShift($iG1, 16), 0xFF), $iG2R = BitAND(BitShift($iG2, 16), 0xFF)
+	T_Check($iHrG = 0 And $iG1R > 180 And $iG2R < 75, "degrade : rouge a gauche (" & $iG1R & "), bleu a droite (rouge " & $iG2R & ")")
+	_D2X_Release($hGrad)
 	; couche a 50 % d'opacite
 	Local $hLayer = _D2X_RT_CreateLayer($hDCRT)
 	T_Check($hLayer > 0, "couche creee")
