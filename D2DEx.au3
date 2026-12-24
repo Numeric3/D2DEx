@@ -2,8 +2,8 @@
 ; Title .........: D2DEx UDF
 ; AutoIt Version : 3.3.18+
 ; Language .......: English (ASCII code, English comments)
-; Version ........: 1.0.0
-; Modified .......: 2026-12-23
+; Version ........: 1.1.0
+; Modified .......: 2026-12-24
 ; Description ...: Direct2D that can be reused by other UDFs: a standalone wrapper around
 ;                  d2d1.dll through raw interface pointers and DllCallAddress on the vtables
 ;                  (the same proven route as IWICImaging and MediaFoundation), with a
@@ -30,6 +30,7 @@
 ;     _D2X_RT_DrawGeometry($hRT, $hGeo, $hBrush[, $fWidth])                : stroke
 ;     _D2X_RT_DrawLine($hRT, $fX1, $fY1, $fX2, $fY2, $hBrush[, $fWidth])    : stroke
 ;     _D2X_RT_DrawText($hRT, $sText, $pTextFormat, $tRect, $hBrush[, $iOptions]) : text
+;     _D2X_RT_DrawTextLayout($hRT, $fX, $fY, $pTextLayout, $hBrush[, $iOptions]) : text layout
 ;     _D2X_RT_EndDraw($hRT)                                               : the HRESULT (0 = ok)
 ;     _D2X_RT_FillEllipse($hRT, $fX, $fY, $fRx, $fRy, $hBrush)            : fill
 ;     _D2X_RT_FillGeometry($hRT, $hGeo, $hBrush)                          : fill
@@ -52,6 +53,7 @@
 ;     _D2X_RT_GetMaximumBitmapSize($hRT)                                  : max bitmap edge
 ;   Bitmap
 ;     _D2X_RT_CreateBitmapFromMemory($hRT, $iW, $iH, $tPixels[, $iPitch])   : bitmap from premultiplied BGRA bytes
+;     _D2X_RT_CreateBitmapFromWIC($hRT, $pWicSource[, $iAlphaMode])         : bitmap from an IWICBitmapSource pointer
 ;     _D2X_RT_DrawBitmap($hRT, $hBitmap[, $fOpacity[, $iInterpolation]])    : draws a bitmap at the origin
 ;   Brush
 ;     _D2X_Brush_GetColor($hBrush)                                        : 0xAARRGGBB of a solid brush
@@ -60,6 +62,7 @@
 ;     _D2X_Brush_SetOpacity($hBrush, $fOpacity)                            : 0..1
 ;     _D2X_RT_CreateGradientStopCollection($hRT, $aStops)                  : gradient stops handle
 ;     _D2X_RT_CreateLinearGradientBrush($hRT, $hStops, $x1, $y1, $x2, $y2) : linear gradient brush
+;     _D2X_RT_CreateRadialGradientBrush($hRT, $hStops, $cx, $cy, $rx, $ry[, $ox, $oy]) : radial gradient brush
 ;     _D2X_RT_CreateLayer($hRT)                                           : layer handle
 ;     _D2X_RT_PushLayer($hRT, $hLayer[, $fOpacity])                        : start drawing in a layer
 ;     _D2X_RT_PopLayer($hRT)                                              : composite the layer
@@ -598,6 +601,32 @@ Func _D2X_RT_DrawText($hRT, $sText, $pTextFormat, $tRect, $hBrush, $iOptions = 0
 EndFunc   ;==>_D2X_RT_DrawText
 
 ; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_DrawTextLayout
+; Description ...: Draws a prepared DirectWrite text layout at an origin (render target slot 28).
+; Syntax ........: _D2X_RT_DrawTextLayout($hRT, $fX, $fY, $pTextLayout, $hBrush[, $iOptions = 0])
+; Parameters ....: $hRT         - A render target.
+;                  $fX, $fY      - Origin of the layout in DIPs (top-left corner).
+;                  $pTextLayout - RAW IDWriteTextLayout pointer (DWriteEx: _DW_Ptr($hLayout)).
+;                  $hBrush      - The text brush.
+;                  $iOptions    - D2D1_DRAW_TEXT_OPTIONS (0 none).
+; Return values .: Success: 1. Failure: 0 with @error = 2 (bad handle or layout pointer).
+; Author ........: Numeric1
+; Remarks .......: Unlike _D2X_RT_DrawText, the layout already carries the text, the format,
+;                  the wrapping width and the height. D2DEx stays independent of DWriteEx.
+; Related .......: _D2X_RT_DrawText, _D2X_RT_BeginDraw
+; ===============================================================================================================================
+Func _D2X_RT_DrawTextLayout($hRT, $fX, $fY, $pTextLayout, $hBrush, $iOptions = 0)
+	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hBrush, $D2X_KIND_BRUSH)
+	If $i = 0 Or $j = 0 Or $pTextLayout = 0 Then Return SetError(2, 0, 0)
+	Local $tOrigin = DllStructCreate($tagD2X_POINT_2F)
+	DllStructSetData($tOrigin, 'X', $fX)
+	DllStructSetData($tOrigin, 'Y', $fY)
+	DllCallAddress('none:stdcall', __D2X_Slot($aD2X_Ptr[$i], 28), 'ptr', $aD2X_Ptr[$i], _
+			'struct', $tOrigin, 'ptr', $pTextLayout, 'ptr', $aD2X_Ptr[$j], 'dword', $iOptions)
+	Return 1
+EndFunc   ;==>_D2X_RT_DrawTextLayout
+
+; #FUNCTION# ====================================================================================================================
 ; Name ..........: _D2X_RT_DrawLine
 ; Description ...: Draws one line (render target slot 15; the two points are passed BY VALUE).
 ; Syntax ........: _D2X_RT_DrawLine($hRT, $fX1, $fY1, $fX2, $fY2, $hBrush[, $fWidth = 1])
@@ -1096,6 +1125,45 @@ Func _D2X_RT_CreateBitmapFromMemory($hRT, $iWidth, $iHeight, $tPixels, $iPitch =
 EndFunc   ;==>_D2X_RT_CreateBitmapFromMemory
 
 ; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_CreateBitmapFromWIC
+; Description ...: Creates a Direct2D bitmap directly from a WIC source (render target slot 5).
+; Syntax ........: _D2X_RT_CreateBitmapFromWIC($hRT, $pWicSource[, $iAlphaMode = 1])
+; Parameters ....: $hRT        - A render target.
+;                  $pWicSource - RAW IWICBitmapSource pointer (IWICImaging: _WIC_Ptr of a frame, source or bitmap).
+;                  $iAlphaMode - D2D1_ALPHA_MODE: 0 unknown, 1 premultiplied (default), 2 straight;
+;                  -1 = NULL properties (Direct2D takes the pixel format and alpha mode from the source).
+; Return values .: Success: the bitmap handle. Failure: 0 with @error = 2 (@extended = HRESULT).
+; Author ........: Numeric1
+; Remarks .......: No pixel copy in AutoIt: Direct2D reads the WIC source itself. With the default
+;                  properties the source should be premultiplied (PBGRA32). Pass -1 to keep the pixel
+;                  format and alpha mode of the source: it must then be a format Direct2D accepts
+;                  (PBGRA32, PRGBA32...), a straight BGRA32 source is refused (return 0, HRESULT in
+;                  @extended): convert it to PBGRA32 first. D2DEx stays independent of IWICImaging:
+;                  it only receives a pointer.
+; Related .......: _D2X_RT_DrawBitmap, _D2X_RT_CreateBitmapFromMemory
+; ===============================================================================================================================
+Func _D2X_RT_CreateBitmapFromWIC($hRT, $pWicSource, $iAlphaMode = 1)
+	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT)
+	If $i = 0 Or $pWicSource = 0 Then Return SetError(2, 0, 0)
+	Local $tOut = DllStructCreate('ptr')
+	Local $tProps = 0, $pProps = 0
+	If $iAlphaMode >= 0 Then
+		$tProps = DllStructCreate('struct; uint PixelFormat; uint AlphaMode; float DpiX; float DpiY; endstruct;')
+		DllStructSetData($tProps, 'PixelFormat', 87) ; DXGI_FORMAT_B8G8R8A8_UNORM
+		DllStructSetData($tProps, 'AlphaMode', $iAlphaMode)
+		DllStructSetData($tProps, 'DpiX', 96)
+		DllStructSetData($tProps, 'DpiY', 96)
+		$pProps = DllStructGetPtr($tProps)
+	EndIf
+	Local $aCall = DllCallAddress('long:stdcall', __D2X_Slot($aD2X_Ptr[$i], 5), 'ptr', $aD2X_Ptr[$i], _
+			'ptr', $pWicSource, 'ptr', $pProps, 'ptr', DllStructGetPtr($tOut))
+	Local $hr = __D2X_Hr($aCall)
+	$iD2X_LastHr = $hr
+	If $hr <> 0 Or DllStructGetData($tOut, 1) = 0 Then Return SetError(2, $hr, 0)
+	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_BITMAP)
+EndFunc   ;==>_D2X_RT_CreateBitmapFromWIC
+
+; #FUNCTION# ====================================================================================================================
 ; Name ..........: _D2X_RT_DrawBitmap
 ; Description ...: Draws a bitmap at the origin of the target (render target slot 26).
 ; Syntax ........: _D2X_RT_DrawBitmap($hRT, $hBitmap[, $fOpacity = 1[, $iInterpolation = 1]])
@@ -1184,6 +1252,41 @@ Func _D2X_RT_CreateLinearGradientBrush($hRT, $hStops, $fX1, $fY1, $fX2, $fY2)
 	If $hr <> 0 Or DllStructGetData($tOut, 1) = 0 Then Return SetError(2, $hr, 0)
 	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_BRUSH)
 EndFunc   ;==>_D2X_RT_CreateLinearGradientBrush
+
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _D2X_RT_CreateRadialGradientBrush
+; Description ...: Radial gradient brush around a centre (render target slot 11).
+; Syntax ........: _D2X_RT_CreateRadialGradientBrush($hRT, $hStops, $fCenterX, $fCenterY, $fRadiusX, $fRadiusY[, $fOriginX = 0[, $fOriginY = 0]])
+; Parameters ....: $hRT - A render target. $hStops - From _D2X_RT_CreateGradientStopCollection.
+;                  $fCenterX, $fCenterY - Centre of the ellipse in DIPs.
+;                  $fRadiusX, $fRadiusY - Radii in DIPs, > 0.
+;                  $fOriginX, $fOriginY - Offset of the gradient origin from the centre (default 0, 0).
+; Return values .: Success: the brush handle (opacity 1, identity transform).
+;                  Failure: 0 with @error = 2 (@extended = HRESULT).
+; Author ........: Numeric1
+; Remarks .......: Stop position 0 is at the gradient origin, 1 at the ellipse edge. The ABI order
+;                  is the same as the linear brush: (radialProperties, brushProperties, stops, out).
+; Related .......: _D2X_RT_CreateGradientStopCollection, _D2X_RT_CreateLinearGradientBrush
+; ===============================================================================================================================
+Func _D2X_RT_CreateRadialGradientBrush($hRT, $hStops, $fCenterX, $fCenterY, $fRadiusX, $fRadiusY, $fOriginX = 0, $fOriginY = 0)
+	Local $i = __D2X_Resolve($hRT, $D2X_KIND_RT), $j = __D2X_Resolve($hStops, $D2X_KIND_STOPS)
+	If $i = 0 Or $j = 0 Then Return SetError(2, 0, 0)
+	If $fRadiusX <= 0 Or $fRadiusY <= 0 Then Return SetError(2, 0, 0)
+	Local $tRad = DllStructCreate('struct; float CenterX; float CenterY; float OriginX; float OriginY; float RadiusX; float RadiusY; endstruct;')
+	DllStructSetData($tRad, 'CenterX', $fCenterX)
+	DllStructSetData($tRad, 'CenterY', $fCenterY)
+	DllStructSetData($tRad, 'OriginX', $fOriginX)
+	DllStructSetData($tRad, 'OriginY', $fOriginY)
+	DllStructSetData($tRad, 'RadiusX', $fRadiusX)
+	DllStructSetData($tRad, 'RadiusY', $fRadiusY)
+	Local $tOut = DllStructCreate('ptr')
+	Local $aCall = DllCallAddress('long:stdcall', __D2X_Slot($aD2X_Ptr[$i], 11), 'ptr', $aD2X_Ptr[$i], _
+			'ptr', DllStructGetPtr($tRad), 'ptr', 0, 'ptr', $aD2X_Ptr[$j], 'ptr', DllStructGetPtr($tOut))
+	Local $hr = __D2X_Hr($aCall)
+	$iD2X_LastHr = $hr
+	If $hr <> 0 Or DllStructGetData($tOut, 1) = 0 Then Return SetError(2, $hr, 0)
+	Return __D2X_Attach(DllStructGetData($tOut, 1), $D2X_KIND_BRUSH)
+EndFunc   ;==>_D2X_RT_CreateRadialGradientBrush
 
 ; #FUNCTION# ====================================================================================================================
 ; Name ..........: _D2X_RT_CreateLayer

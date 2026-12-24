@@ -23,15 +23,15 @@ looking at the method HRESULT. Here every method that returns one is checked
 (`_D2X_RT_EndDraw` returns the code, `_D2X_HwndRT_Resize` too) and the handle table
 rejects a released handle forever.
 
-## What it does (57 public functions)
+## What it does (60 public functions)
 
 | Group | Functions |
 | --- | --- |
 | Factory | `_D2X_CreateFactory`, `_D2X_Factory_CreateHwndRenderTarget`, `_D2X_Factory_CreateDCRenderTarget`, `_D2X_Factory_CreatePathGeometry` |
 | Render target | `BeginDraw` / `EndDraw`, `Clear`, `Flush`, `GetSize`, `GetPixelSize`, `GetDpi` / `SetDpi`, `GetMaximumBitmapSize`, `SetTransform` / `ResetTransform`, `PushClip` / `PopClip`, `SetAntialiasMode` / `GetAntialiasMode` |
-| Drawing | `FillRectangle`, `DrawRectangle`, `FillRoundedRectangle`, `DrawRoundedRectangle`, `FillEllipse`, `DrawEllipse`, `DrawLine`, `FillGeometry`, `DrawGeometry`, `DrawText` (needs a DirectWrite format) |
-| Bitmap | `CreateBitmapFromMemory`, `DrawBitmap` |
-| Brush | `CreateSolidColorBrush`, `SetColor` / `GetColor`, `SetOpacity` / `GetOpacity`, `CreateGradientStopCollection`, `CreateLinearGradientBrush`, `CreateLayer`, `PushLayer` / `PopLayer` |
+| Drawing | `FillRectangle`, `DrawRectangle`, `FillRoundedRectangle`, `DrawRoundedRectangle`, `FillEllipse`, `DrawEllipse`, `DrawLine`, `FillGeometry`, `DrawGeometry`, `DrawText` (needs a DirectWrite format), `DrawTextLayout` (needs a DirectWrite layout pointer) |
+| Bitmap | `CreateBitmapFromMemory`, `CreateBitmapFromWIC` (raw `IWICBitmapSource` pointer, no pixel copy through AutoIt), `DrawBitmap` |
+| Brush | `CreateSolidColorBrush`, `SetColor` / `GetColor`, `SetOpacity` / `GetOpacity`, `CreateGradientStopCollection`, `CreateLinearGradientBrush`, `CreateRadialGradientBrush`, `CreateLayer`, `PushLayer` / `PopLayer` |
 | HWND target | `Resize`, `GetHwnd`, `CheckWindowState`, `BindDC` (DC target) |
 | Geometry | `PathGeometry_Open`, `Sink_BeginFigure`, `Sink_AddLine`, `Sink_EndFigure`, `Sink_Close` |
 | Matrix | `Identity`, `Rotation`, `Scale`, `Translation`, `Multiply` |
@@ -64,17 +64,20 @@ Windows 7 or later, AutoIt 3.3.18+. Nothing else.
     cd tests
     AutoIt3.exe T80_D2DEx.au3
 
-`T80_D2DEx.au3` checks 61 properties on x86 and x64: matrix helpers, factory, HWND target,
+`T80_D2DEx.au3` checks 68 properties on x86 and x64: matrix helpers, factory, HWND target,
 solid brush, `CheckWindowState`, path geometry and sink, a complete frame with 8
 primitives, `EndDraw = 0`, `EndDraw` without `BeginDraw` returning `0x88990001`, invalid
 handles, resize, handle generations - and the DC target rendering verified **on the
 pixels** (a red rectangle, a clipped green area, the background colour read back from a
-DIB, a bitmap drawn from memory, a linear gradient going from red to blue and a 50 %
-layer).
+DIB, a bitmap drawn from memory, a linear gradient going from red to blue, a radial
+gradient with its centre and shifted origin measured on the pixels, and a 50 % layer).
 
-Text integration is checked together with DWriteEx (`T78_GfxText.au3` in the Theoremes
-suite): DirectWrite lays out "Hello WIC/D2D/DW", Direct2D draws it, more than 50 pixels
-are lit.
+Integration is checked together with DWriteEx and IWICImaging (`T78_GfxText.au3` in the
+Theoremes suite): DirectWrite lays out "Hello WIC/D2D/DW", Direct2D draws it (`DrawText`)
+and draws a prepared layout (`DrawTextLayout`), more than 50 pixels are lit; a WIC bitmap
+is turned into a Direct2D bitmap through `CreateBitmapFromWIC` (`_WIC_Ptr`), drawn, and
+read back from the DIB (opaque red, premultiplied half-transparent red, straight BGRA32
+with NULL properties cleanly refused).
 
 ## Files
 
