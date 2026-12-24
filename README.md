@@ -23,14 +23,15 @@ looking at the method HRESULT. Here every method that returns one is checked
 (`_D2X_RT_EndDraw` returns the code, `_D2X_HwndRT_Resize` too) and the handle table
 rejects a released handle forever.
 
-## What it does (35 public functions)
+## What it does (57 public functions)
 
 | Group | Functions |
 | --- | --- |
 | Factory | `_D2X_CreateFactory`, `_D2X_Factory_CreateHwndRenderTarget`, `_D2X_Factory_CreateDCRenderTarget`, `_D2X_Factory_CreatePathGeometry` |
 | Render target | `BeginDraw` / `EndDraw`, `Clear`, `Flush`, `GetSize`, `GetPixelSize`, `GetDpi` / `SetDpi`, `GetMaximumBitmapSize`, `SetTransform` / `ResetTransform`, `PushClip` / `PopClip`, `SetAntialiasMode` / `GetAntialiasMode` |
 | Drawing | `FillRectangle`, `DrawRectangle`, `FillRoundedRectangle`, `DrawRoundedRectangle`, `FillEllipse`, `DrawEllipse`, `DrawLine`, `FillGeometry`, `DrawGeometry`, `DrawText` (needs a DirectWrite format) |
-| Brush | `CreateSolidColorBrush`, `SetColor` / `GetColor`, `SetOpacity` / `GetOpacity` |
+| Bitmap | `CreateBitmapFromMemory`, `DrawBitmap` |
+| Brush | `CreateSolidColorBrush`, `SetColor` / `GetColor`, `SetOpacity` / `GetOpacity`, `CreateGradientStopCollection`, `CreateLinearGradientBrush` (known issue: creation still crashes), `CreateLayer`, `PushLayer` / `PopLayer` |
 | HWND target | `Resize`, `GetHwnd`, `CheckWindowState`, `BindDC` (DC target) |
 | Geometry | `PathGeometry_Open`, `Sink_BeginFigure`, `Sink_AddLine`, `Sink_EndFigure`, `Sink_Close` |
 | Matrix | `Identity`, `Rotation`, `Scale`, `Translation`, `Multiply` |
@@ -63,7 +64,7 @@ Windows 7 or later, AutoIt 3.3.18+. Nothing else.
     cd tests
     AutoIt3.exe T80_D2DEx.au3
 
-`T80_D2DEx.au3` checks 53 properties on x86 and x64: matrix helpers, factory, HWND target,
+`T80_D2DEx.au3` checks 58 properties on x86 and x64: matrix helpers, factory, HWND target,
 solid brush, path geometry and sink, a complete frame with 8 primitives, `EndDraw = 0`,
 `EndDraw` without `BeginDraw` returning `0x88990001`, invalid handles, resize, handle
 generations - and the DC target rendering verified **on the pixels** (a red rectangle, a
